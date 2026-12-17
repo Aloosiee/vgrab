@@ -1,0 +1,5 @@
+APP_NAME = "vgrab"
+APP_VERSION = "1.0.0"
+REPO = "Aloosiee/vgrab"
+BUNDLED_YTDLP = "2026.12.12"
+BUNDLED_EJS = "0.9.0"

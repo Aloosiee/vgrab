@@ -1,0 +1,17 @@
+{
+  "output_folder": "~/Downloads/Videos",
+  "browser": "auto",
+  "max_height": 0,
+  "format": "h264",
+  "crf": 20,
+  "preset": "slow",
+  "shrink": false,
+  "shrink_crf": "auto",
+  "shrink_vmaf": 95,
+  "subtitles": false,
+  "subtitle_languages": ["all", "-live_chat"],
+  "zip": false,
+  "playlist": false,
+  "retry_rounds": 2,
+  "retry_wait_minutes": 10
+}
