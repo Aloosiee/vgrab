@@ -12,8 +12,8 @@ def make_media(root):
     m = root / "media"
     m.mkdir(parents=True, exist_ok=True)
 
-    def ff(*args):
-        subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
+    def ff(*args, cwd=None):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True, cwd=cwd)
 
     def src(size, seconds, tone):
         return ["-f", "lavfi", "-i", f"testsrc2=size={size}:rate=30:duration={seconds}",
@@ -48,10 +48,10 @@ def make_media(root):
        str(m / "hlsaes/index.m3u8"))
     (m / "hlsf").mkdir(exist_ok=True)
     ff("-i", main, "-c", "copy", *hls, "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
-       "-hls_segment_filename", str(m / "hlsf/s%03d.m4s"), str(m / "hlsf/index.m3u8"))
+       "-hls_segment_filename", "s%03d.m4s", "index.m3u8", cwd=m / "hlsf")
     (m / "dash").mkdir(exist_ok=True)
     ff("-i", main, "-map", "0:v", "-map", "0:a", "-c", "copy", "-f", "dash", "-seg_duration", "4", "-adaptation_sets",
-       "id=0,streams=v id=1,streams=a", str(m / "dash" / "manifest.mpd"))
+       "id=0,streams=v id=1,streams=a", "manifest.mpd", cwd=m / "dash")
     (m / "subs.vtt").write_text("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello\n")
 
 
