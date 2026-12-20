@@ -164,7 +164,8 @@ def run_links(links, settings):
         ctx = Ctx(settings, net)
         try:
             job = resolve(link, ctx)
-            run_job(job, ctx)
+            if not run_job(job, ctx):
+                ok = False
         except VideoError as e:
             ok = False
             say(f"Couldn't download this link: {e}", "red")

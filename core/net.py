@@ -11,6 +11,8 @@ from yt_dlp.utils import remove_terminal_sequences
 from .browsers import LOGIN_SHY, pick_browser, split_jar
 from .util import check_cancel, end_status, say, size_text, status
 
+PAGE_LIMIT = 16 * 2**20
+MEDIA_TYPES = re.compile(r"^(?:video/|audio/|application/(?:octet-stream|vnd\.apple\.mpegurl|x-mpegurl|dash\+xml|mp4|ogg)\b)", re.I)
 FIREFOX_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 LOGIN_WORDS = re.compile(r"sign in|log ?in|login|cookies|age.restricted|members.only|private|confirm you.re not a bot|premium", re.I)
 TEMPORARY = re.compile(r"HTTP Error 5\d\d|HTTP Error 429|timed? ?out|temporar|Connection (?:reset|aborted|refused)|"
@@ -27,6 +29,8 @@ class Collector:
     def debug(self, msg):
         if "Skipping fragment" in msg:
             self.skipped += 1
+        elif "Retrying fragment" in msg or "fragment not found" in msg:
+            self.warnings.append(clean_msg(msg))
 
     def info(self, msg):
         pass
@@ -147,7 +151,7 @@ class Net:
         y.cookiejar = self.full if login else self.shy
         return y
 
-    def page(self, url, referer=None):
+    def page(self, url, referer=None, media_check=False):
         headers = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.7"}
         if referer:
             headers["Referer"] = referer
@@ -163,9 +167,11 @@ class Net:
                     break
             try:
                 with y.urlopen(req) as r:
-                    data = r.read()
                     final = r.url
                     ctype = r.headers.get("Content-Type", "")
+                    if media_check and MEDIA_TYPES.match(ctype.strip()):
+                        raise MediaResponse(final, ctype)
+                    data = r.read(PAGE_LIMIT)
                 m = re.search(r"charset=([\w-]+)", ctype)
                 text = data.decode(m[1] if m else "utf-8", errors="replace")
                 return text, final
@@ -210,6 +216,13 @@ class Net:
 
 class PageError(Exception):
     pass
+
+
+class MediaResponse(Exception):
+    def __init__(self, url, ctype):
+        super().__init__(f"{url} is a {ctype} file, not a page")
+        self.url = url
+        self.ctype = ctype
 
 
 class VideoError(Exception):

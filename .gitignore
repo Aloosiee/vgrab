@@ -7,3 +7,4 @@ build/work/
 build/version_info.txt
 build/build-log.txt
 .vgrab-work/
+.pytest_cache/

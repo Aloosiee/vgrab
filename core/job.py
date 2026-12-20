@@ -1,6 +1,7 @@
 import ctypes
 import json
 import os
+import re
 import shutil
 import time
 import zipfile
@@ -64,9 +65,7 @@ class Job:
         return Path(out) / self.folder if self.folder else Path(out)
 
 
-def save_meta(job, base):
-    if not job.folder:
-        return
+def meta_dir(base):
     meta = Path(base) / META
     meta.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
@@ -74,6 +73,38 @@ def save_meta(job, base):
             ctypes.windll.kernel32.SetFileAttributesW(str(meta), 0x2)
         except Exception:
             pass
+    return meta
+
+
+def source_key(url):
+    return re.sub(r"#.*$", "", (url or "").strip()).rstrip("/")
+
+
+def claim_name(item, base):
+    f = meta_dir(base) / "sources.json"
+    try:
+        names = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        names = {}
+    key = source_key(item.url)
+    stem = item.name
+    n = 1
+    while True:
+        owner = names.get(item.name.lower())
+        if owner == key or item.existing(base) is None or owner is None:
+            break
+        n += 1
+        item.name = f"{stem} ({n})"
+    if item.name != stem:
+        say(f"Another video is already saved as {stem}, so this one is saved as {item.name}.", "yellow")
+    names[item.name.lower()] = key
+    f.write_text(json.dumps(names, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def save_meta(job, base):
+    if not job.folder:
+        return
+    meta = meta_dir(base)
     keep = ("title", "url", "page", "referer", "folder", "name", "tag", "label", "length")
     data = {"title": job.title, "kind": job.kind, "origin": job.origin,
             "items": [{k: v for k, v in asdict(i).items() if k in keep} for i in job.items]}
@@ -257,6 +288,8 @@ def run_job(job, ctx):
     ctx.bytes_in = ctx.bytes_out = 0
     save_meta(job, base)
     move_extra_files(job, base)
+    if not job.folder and len(job.items) == 1:
+        claim_name(job.items[0], base)
     many = len(job.items) > 1
     if many:
         say("Checking the videos that are already saved...", "cyan")
@@ -284,8 +317,7 @@ def run_job(job, ctx):
             say("To download it again, add --force.", "gray")
         else:
             say("Everything is already saved.", "green")
-        finish(job, base, ctx, todo)
-        return
+        return finish(job, base, ctx, todo)
     if many:
         say()
         say(f"Downloading {len(todo)} video(s) into {base}", "green")
@@ -308,7 +340,7 @@ def run_job(job, ctx):
             check_cancel()
             item_progress(n, len(again), i.label)
             process_item(i, job, base, ctx, f"[retry {r}, {n}/{len(again)}] {i.label}")
-    finish(job, base, ctx, todo)
+    return finish(job, base, ctx, todo)
 
 
 def finish(job, base, ctx, todo):
@@ -335,6 +367,7 @@ def finish(job, base, ctx, todo):
             make_zip(base)
     if job.folder and len(job.items) > 1:
         say(f"Folder: {base}", "gray")
+    return not any(i.state in ("missing", "broken") for i in todo)
 
 
 def make_zip(base):
